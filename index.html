@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>DEAD END — A Rage Bait Maze</title>
+<meta name="description" content="DEAD END: a first-person rage-bait maze. 10 hand-built levels where every tempting path is a troll dead end. When the developer trolls you.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="screen" width="960" height="600"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left"><span id="hud-level">LEVEL 1</span> · <span id="hud-name">First Steps</span></div>
+    <div class="hud-right">RAGE <span id="hud-rage">0</span> 😡</div>
+    <button id="hud-menu" title="Menu">≡</button>
+  </div>
+  <div id="toast"></div>
+
+  <!-- touch controls -->
+  <div id="touch" class="hidden">
+    <div class="pad">
+      <button data-k="ArrowUp" class="tb up">▲</button>
+      <div class="row">
+        <button data-k="ArrowLeft" class="tb">◀</button>
+        <button data-k="ArrowDown" class="tb">▼</button>
+        <button data-k="ArrowRight" class="tb">▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENU -->
+  <section id="menu" class="overlay">
+    <div class="logo">
+      <h1>DEAD END</h1>
+      <p class="tag">A RAGE&nbsp;BAIT maze · <em>when the developer trolls you</em></p>
+    </div>
+    <button class="big" id="play">PLAY</button>
+    <button class="big ghost" id="levels-btn">LEVEL SELECT</button>
+    <p class="hint">WASD / arrows to move &amp; turn · Q/E to strafe · find the green EXIT · ignore the signs (they lie)</p>
+    <p class="credit">10 hand-built mazes · every dead end is a trap</p>
+  </section>
+
+  <!-- LEVEL SELECT -->
+  <section id="levels" class="overlay hidden">
+    <h2>PICK YOUR SUFFERING</h2>
+    <div id="level-grid"></div>
+    <button class="big ghost" id="lv-back">◀ BACK</button>
+    <button class="link" id="reset">reset progress</button>
+  </section>
+
+  <!-- WIN -->
+  <section id="win" class="overlay hidden">
+    <h2 id="win-title">LEVEL CLEARED</h2>
+    <p id="win-line" class="winline"></p>
+    <button class="big" id="next">NEXT LEVEL ▶</button>
+    <button class="big ghost" id="win-menu">MENU</button>
+  </section>
+
+  <!-- FINISH -->
+  <section id="finish" class="overlay hidden">
+    <h2>YOU BEAT DEAD END</h2>
+    <p class="winline">All 10 mazes. Every troll survived.<br>Final rage meter: <b id="fin-rage">0</b> 😡</p>
+    <p class="hint">There is no secret level 11. (or is there. no.)</p>
+    <button class="big" id="fin-menu">MENU</button>
+  </section>
+</div>
+
+<script src="levels.js"></script>
+<script src="engine.js"></script>
+<script>
+(function () {
+  const $ = s => document.querySelector(s);
+  const canvas = $('#screen');
+  function fit() {
+    const w = Math.min(window.innerWidth, 960), h = Math.min(window.innerHeight, w * 0.625);
+    canvas.style.width = w + 'px'; canvas.style.height = (w * 0.625) + 'px';
+  }
+  addEventListener('resize', fit); fit();
+
+  const show = id => { ['menu','levels','win','finish'].forEach(s => $('#'+s).classList.add('hidden')); if (id) $('#'+id).classList.remove('hidden'); };
+  const hudOn = on => { $('#hud').classList.toggle('hidden', !on); $('#touch').classList.toggle('hidden', !on || !('ontouchstart' in window)); };
+
+  window.UI = {
+    showWin(level, line) {
+      hudOn(false);
+      if (level + 1 >= GAME.levelCount()) { $('#fin-rage').textContent = GAME.rage(); show('finish'); }
+      else { $('#win-title').textContent = 'LEVEL ' + (level+1) + ' CLEARED'; $('#win-line').textContent = line; show('win'); }
+    },
+    setRage(n) { $('#hud-rage').textContent = n; },
+    hud(name, num) { $('#hud-name').textContent = name; $('#hud-level').textContent = 'LEVEL ' + num; hudOn(true); show(null); },
+    toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove('on'), 1400); },
+  };
+
+  function buildGrid() {
+    const grid = $('#level-grid'); grid.innerHTML = '';
+    const unlocked = GAME.progress();
+    window.LEVELS.forEach((L, i) => {
+      const b = document.createElement('button');
+      b.className = 'cell' + (i+1 > unlocked ? ' locked' : '');
+      b.innerHTML = `<span class="num">${i+1}</span><span class="nm">${i+1 > unlocked ? '🔒' : L.name}</span>`;
+      if (i+1 <= unlocked) b.onclick = () => { show(null); GAME.start(i); };
+      grid.appendChild(b);
+    });
+  }
+
+  $('#play').onclick = () => { const u = GAME.progress(); show(null); GAME.start(Math.min(u-1, GAME.levelCount()-1)); };
+  $('#levels-btn').onclick = () => { buildGrid(); show('levels'); };
+  $('#lv-back').onclick = () => show('menu');
+  $('#reset').onclick = () => { GAME.resetProgress(); buildGrid(); UI.setRage(0); };
+  $('#next').onclick = () => { const n = (window._lastLevel||0)+1; show(null); GAME.start(Math.min(n, GAME.levelCount()-1)); };
+  $('#win-menu').onclick = $('#fin-menu').onclick = () => { GAME.toMenu(); show('menu'); };
+  $('#hud-menu').onclick = () => { GAME.toMenu(); hudOn(false); show('menu'); };
+
+  // track last level for NEXT
+  const _start = GAME.start; GAME.start = i => { window._lastLevel = i; _start(i); };
+
+  // touch buttons
+  $('#touch').querySelectorAll('.tb').forEach(b => {
+    const k = b.dataset.k;
+    const dn = e => { e.preventDefault(); GAME.press(k, true); };
+    const up = e => { e.preventDefault(); GAME.press(k, false); };
+    b.addEventListener('touchstart', dn); b.addEventListener('touchend', up);
+    b.addEventListener('mousedown', dn); b.addEventListener('mouseup', up); b.addEventListener('mouseleave', up);
+  });
+
+  GAME.init(canvas);
+  show('menu');
+})();
+</script>
+</body>
+</html>

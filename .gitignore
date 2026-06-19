@@ -1,0 +1,4 @@
+node_modules/
+package*.json
+playtest.cjs
+signtest.cjs
