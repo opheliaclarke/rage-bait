@@ -9,7 +9,7 @@ const ok = m => console.log('  ✅ ' + m);
 const bad = m => { console.log('  ❌ ' + m); fail++; };
 
 // ---- 1. JS parses ----
-for (const f of ['engine.js', 'levels.js', 'build_levels.js']) {
+for (const f of ['engine.js', 'levels.js', 'build_levels.js', 'leaderboard.js']) {
   try { cp.execSync(`node --check "${path.join(dir, f)}"`); ok(`${f} parses`); }
   catch (e) { bad(`${f} SYNTAX ERROR: ${e.message.split('\n')[0]}`); }
 }

@@ -364,11 +364,20 @@ function winLevel() {
   G.won = true; G.state = 'won'; flash('#2ecc71', 0.5);
   const unlocked = Math.max(progress(), G.level + 2);
   localStorage.setItem('de_unlocked', Math.min(unlocked, window.LEVELS.length));
+  const cleared = G.level + 1;                       // levels beaten so far (1-based)
+  if (window.LB) {
+    if (cleared >= window.LEVELS.length) window.LB.finish({ deaths: G.rage });
+    else window.LB.progress({ cleared: cleared, level: cleared + 1, deaths: G.rage });
+  }
   window.UI.showWin(G.level, WIN_LINES[G.level] || 'You win.');
 }
 
 function progress() { return +(localStorage.getItem('de_unlocked') || 1); }
-function updateRage() { localStorage.setItem('de_rage', G.rage); window.UI.setRage(G.rage); }
+function updateRage() {
+  localStorage.setItem('de_rage', G.rage);
+  window.UI.setRage(G.rage);
+  if (window.LB) window.LB.progress({ deaths: G.rage }); // rage events == deaths on the board
+}
 function toast(msg) { window.UI.toast(msg); }
 
 // ---------- public API ----------
@@ -388,12 +397,16 @@ window.GAME = {
     addEventListener('keyup', e => { G.keys[e.key] = false; });
     if (!G.running) { G.running = true; requestAnimationFrame(frame); }
   },
-  start(i) { loadLevel(i); G.state = 'playing'; window.UI.setRage(G.rage); window.UI.hud(G.L.name, i + 1); },
+  start(i) {
+    loadLevel(i); G.state = 'playing'; window.UI.setRage(G.rage); window.UI.hud(G.L.name, i + 1);
+    if (window.LB) window.LB.progress({ level: i + 1, deaths: G.rage }); // mark furthest level reached
+  },
   resume() { G.state = 'playing'; },
   toMenu() { G.state = 'menu'; },
   press(k, down) { G.keys[k] = down; },     // touch buttons
   progress, levelCount: () => window.LEVELS.length,
   rage: () => G.rage,
+  deaths: () => G.rage,
   resetProgress() { localStorage.removeItem('de_unlocked'); localStorage.removeItem('de_rage'); G.rage = 0; },
   // debug hooks (used by playtest; harmless in production)
   _tp(x, y, a) { G.posX = x; G.posY = y; setDir(a); },

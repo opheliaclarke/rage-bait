@@ -28,9 +28,18 @@
 
 Every level is **beatable by memory** — no random deaths, the maze never changes.
 
+## Global leaderboard
+- **Name gate first.** Every visitor signs the wall before playing — even on a direct visit to `index.html`.
+- **Nobody is missed.** The player's row is created the instant their name is captured, so even "rage-quit on level 1" still appears.
+- **Country from IP** via [`api.country.is`](https://api.country.is) → flag emoji next to each name.
+- **Points** = levels cleared × 100 + 500 finish bonus + speed bonus. Points only ever go *up* for playing more.
+- **Deaths** = every time the maze trolled you back / teleported you (the rage meter). Shown as its own stat and used as a tiebreaker.
+- Backend: Firebase Realtime Database (public test-mode, CORS-enabled) at `/deadend_scores.json`, with a localStorage mirror so the board always renders offline. See `leaderboard.js`.
+
 ## Tech
 - `engine.js` — DDA raycaster: textured walls, floor/ceiling casting, billboard EXIT sprite, fog, vignette, traps, teleporters.
 - `levels.js` — auto-generated maze data (`node build_levels.js` regenerates it deterministically).
+- `leaderboard.js` — global leaderboard + IP geo + points/deaths, with localStorage fallback.
 - `verify.cjs` — proves all 10 mazes are solvable (trap-free path start→exit) and actually rage-baity. `node verify.cjs`.
 
 ## Build / verify

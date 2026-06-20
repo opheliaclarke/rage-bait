@@ -76,7 +76,38 @@ button.link{ background:none; border:none; color:#7c6a4c; text-decoration:underl
   background:rgba(20,14,8,.78); color:#f3ecd8; font-size:24px; }
 .tb:active{ background:rgba(46,204,113,.5); }
 
+/* ---- name gate ---- */
+.nl{ color:#caa46b; font-size:13px; letter-spacing:2px; font-weight:bold; margin-top:4px; }
+#name-input{
+  font:inherit; font-size:clamp(18px,4.6vw,26px); font-weight:bold; text-align:center;
+  color:#fff; background:#160f08; border:2px solid #5a4a32; border-radius:10px;
+  padding:12px 18px; width:min(380px,86%); letter-spacing:1px; outline:none;
+}
+#name-input:focus{ border-color:var(--accent); box-shadow:0 0 0 3px rgba(46,204,113,.25); }
+#name-input::placeholder{ color:#6b5d45; font-weight:normal; font-size:15px; }
+#name-input.shake{ animation:shake .35s; border-color:var(--red); }
+@keyframes shake{ 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-9px)} 40%,80%{transform:translateX(9px)} }
+.geoline{ color:#9dffc4; font-size:14px; letter-spacing:1px; min-height:18px; }
+
+/* ---- leaderboard ---- */
+#board-wrap{ width:min(620px,94%); max-height:54vh; overflow-y:auto; border:2px solid #3a2c1a;
+  border-radius:12px; background:#140d07; }
+#board-table{ width:100%; border-collapse:collapse; font-size:15px; }
+#board-table thead th{ position:sticky; top:0; background:#221709; color:#caa46b; font-size:12px;
+  letter-spacing:1px; text-transform:uppercase; padding:10px 8px; text-align:left; z-index:1; }
+#board-table th:first-child, #board-table td:first-child{ padding-left:14px; }
+#board-table td{ padding:9px 8px; border-top:1px solid #241a10; color:#f3ecd8; vertical-align:middle; }
+#board-table .rk{ width:34px; font-weight:bold; color:#caa46b; }
+#board-table .pl{ font-weight:bold; }
+#board-table .dt{ color:#ff8d6b; white-space:nowrap; }
+#board-table .pts{ text-align:right; font-weight:bold; color:var(--accent); padding-right:14px; }
+#board-table tr.me td{ background:rgba(46,204,113,.14); color:#fff; }
+#board-table tr.me .rk::after{ content:' you'; font-size:10px; color:#9dffc4; }
+#board-table .bload{ text-align:center; color:#7c6a4c; padding:22px; }
+#board-sub{ margin-top:-4px; }
+
 @media (max-width:560px){
   #level-grid{ grid-template-columns:repeat(2,1fr); }
   button.big{ min-width:200px; }
+  #board-table{ font-size:13px; }
 }

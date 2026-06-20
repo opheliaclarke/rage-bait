@@ -64,11 +64,41 @@
     <h2>YOU BEAT DEAD END</h2>
     <p class="winline">All 10 mazes. Every troll survived.<br>Final rage meter: <b id="fin-rage">0</b> 😡</p>
     <p class="hint">There is no secret level 11. (or is there. no.)</p>
-    <button class="big" id="fin-menu">MENU</button>
+    <button class="big" id="fin-board">🏆 LEADERBOARD</button>
+    <button class="big ghost" id="fin-menu">MENU</button>
+  </section>
+
+  <!-- NAME GATE (shown first, even on a direct visit) -->
+  <section id="namegate" class="overlay">
+    <div class="logo">
+      <h1>DEAD END</h1>
+      <p class="tag">sign the wall before you suffer</p>
+    </div>
+    <label class="nl" for="name-input">ENTER YOUR NAME</label>
+    <input id="name-input" maxlength="16" placeholder="who's about to get trolled?" autocomplete="off" spellcheck="false">
+    <p id="geo-line" class="geoline">📍 locating you…</p>
+    <button class="big" id="name-go">ENTER THE MAZE ▶</button>
+    <button class="link" id="name-board">🏆 view leaderboard</button>
+    <p class="hint">Everyone who signs goes on the <b>global leaderboard</b> — even if you rage-quit on level 1.</p>
+  </section>
+
+  <!-- LEADERBOARD -->
+  <section id="board" class="overlay hidden">
+    <h2>🏆 GLOBAL LEADERBOARD</h2>
+    <p class="hint" id="board-sub">most points wins · deaths = times the maze trolled you</p>
+    <div id="board-wrap">
+      <table id="board-table">
+        <thead><tr><th>#</th><th>Player</th><th>Lvl</th><th>Deaths</th><th>Points</th></tr></thead>
+        <tbody id="board-body"></tbody>
+      </table>
+    </div>
+    <p id="board-empty" class="hint hidden">No victims yet. Be the first name on the wall.</p>
+    <button class="big ghost" id="board-back">◀ BACK</button>
   </section>
 </div>
 
 <script src="levels.js"></script>
+<script src="leaderboard.js"></script>
 <script src="engine.js"></script>
 <script>
 (function () {
@@ -80,7 +110,8 @@
   }
   addEventListener('resize', fit); fit();
 
-  const show = id => { ['menu','levels','win','finish'].forEach(s => $('#'+s).classList.add('hidden')); if (id) $('#'+id).classList.remove('hidden'); };
+  const OVERLAYS = ['menu','levels','win','finish','namegate','board'];
+  const show = id => { OVERLAYS.forEach(s => $('#'+s).classList.add('hidden')); if (id) $('#'+id).classList.remove('hidden'); };
   const hudOn = on => { $('#hud').classList.toggle('hidden', !on); $('#touch').classList.toggle('hidden', !on || !('ontouchstart' in window)); };
 
   window.UI = {
@@ -106,7 +137,71 @@
     });
   }
 
-  $('#play').onclick = () => { const u = GAME.progress(); show(null); GAME.start(Math.min(u-1, GAME.levelCount()-1)); };
+  // ---------- leaderboard / name capture ----------
+  let geoData = { country: '', cc: '' };
+  let runStarted = false;
+
+  // pull country-from-IP once; show it on the name gate
+  LB.geo().then(g => {
+    geoData = g;
+    const line = $('#geo-line');
+    if (g.cc) line.innerHTML = '📍 ' + LB.flag(g.cc) + ' ' + (g.country || g.cc);
+    else line.textContent = '📍 country hidden — you still count';
+    // if the player already started before geo resolved, backfill their country
+    if (runStarted && g.cc) LB.startRun({ name: LB.getName(), cc: g.cc, country: g.country });
+  });
+
+  // register the player on the global board (idempotent — resumes their row)
+  function ensureRun() {
+    const name = LB.getName();
+    if (!name) return false;
+    if (!runStarted) { LB.startRun({ name, cc: geoData.cc, country: geoData.country }); runStarted = true; }
+    return true;
+  }
+
+  function gateToMenu() { ensureRun(); show('menu'); }
+
+  function submitName() {
+    const v = ($('#name-input').value || '').trim().slice(0, 16);
+    if (!v) { $('#name-input').focus(); $('#name-input').classList.add('shake');
+      setTimeout(() => $('#name-input').classList.remove('shake'), 400); return; }
+    LB.setName(v);
+    LB.startRun({ name: v, cc: geoData.cc, country: geoData.country }); runStarted = true;
+    show('menu');
+  }
+  $('#name-go').onclick = submitName;
+  $('#name-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
+
+  // render + show the leaderboard
+  async function renderBoard(backTo) {
+    $('#board').dataset.back = backTo || 'menu';
+    const body = $('#board-body'); body.innerHTML = '<tr><td colspan="5" class="bload">loading the wall of shame…</td></tr>';
+    show('board');
+    const rows = await LB.fetchScores();
+    const meId = (LB.current() || {}).id || null;
+    body.innerHTML = '';
+    $('#board-empty').classList.toggle('hidden', rows.length > 0);
+    rows.slice(0, 100).forEach((e, i) => {
+      const tr = document.createElement('tr');
+      if (e.id && e.id === meId) tr.className = 'me';
+      const lvl = e.finished ? '🏁' : 'L' + (e.level || 1);
+      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1);
+      tr.innerHTML =
+        '<td class="rk">' + medal + '</td>' +
+        '<td class="pl">' + LB.flag(e.cc) + ' ' + esc(e.name) + '</td>' +
+        '<td>' + lvl + '</td>' +
+        '<td class="dt">' + (e.deaths | 0) + ' 😡</td>' +
+        '<td class="pts">' + (e.points | 0) + '</td>';
+      body.appendChild(tr);
+    });
+  }
+  function esc(s) { return String(s || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c])); }
+
+  $('#name-board').onclick = () => renderBoard('namegate');
+  $('#fin-board').onclick = () => renderBoard('menu');
+  $('#board-back').onclick = () => show($('#board').dataset.back || 'menu');
+
+  $('#play').onclick = () => { if (!ensureRun()) return show('namegate'); const u = GAME.progress(); show(null); GAME.start(Math.min(u-1, GAME.levelCount()-1)); };
   $('#levels-btn').onclick = () => { buildGrid(); show('levels'); };
   $('#lv-back').onclick = () => show('menu');
   $('#reset').onclick = () => { GAME.resetProgress(); buildGrid(); UI.setRage(0); };
@@ -115,7 +210,7 @@
   $('#hud-menu').onclick = () => { GAME.toMenu(); hudOn(false); show('menu'); };
 
   // track last level for NEXT
-  const _start = GAME.start; GAME.start = i => { window._lastLevel = i; _start(i); };
+  const _start = GAME.start; GAME.start = i => { window._lastLevel = i; ensureRun(); _start(i); };
 
   // touch buttons
   $('#touch').querySelectorAll('.tb').forEach(b => {
@@ -127,7 +222,9 @@
   });
 
   GAME.init(canvas);
-  show('menu');
+  // name gate first — even on a direct visit. Returning players skip straight in.
+  if (LB.getName()) { $('#name-input').value = LB.getName(); gateToMenu(); }
+  else { show('namegate'); setTimeout(() => $('#name-input').focus(), 50); }
 })();
 </script>
 </body>
